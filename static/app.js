@@ -533,6 +533,8 @@
     $('proj-meta').textContent = fmt(proj.duration) + ' · ' + proj.width + '×' + proj.height +
       (proj.height > proj.width ? ' · vertical' : proj.width > proj.height ? ' · horizontal' : ' · square');
     $('language').value = proj.language || 'hinglish';
+    // long videos: start zoomed in so caption blocks stay readable/draggable
+    $('zoom').value = clamp(Math.ceil(28 * proj.duration / Math.max($('timeline-scroll').clientWidth, 600)), 1, 40);
     video.src = '/api/projects/' + proj.id + '/media';
     video.onloadedmetadata = () => { layoutStage(); paint(); };
     afterChange();
