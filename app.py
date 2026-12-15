@@ -382,6 +382,14 @@ def transcribe(pid: str, body: dict):
     language = (body or {}).get("language", "hinglish")
     if language not in LANGUAGES:
         raise HTTPException(400, f"Unknown language mode: {language}")
+    # one transcription per project at a time: a second Generate click joins
+    # the running job instead of starting a competing one (progress flipping,
+    # CPU contention, minutes of extra wait)
+    with JOBS_LOCK:
+        for existing in JOBS.values():
+            if (existing["kind"] == "transcribe" and existing["project"] == pid
+                    and existing["status"] == "running"):
+                return {"job": existing["id"], "already_running": True}
     job_id = _job("transcribe", pid)
     threading.Thread(target=transcribe_project, args=(job_id, pid, language), daemon=True).start()
     return {"job": job_id}

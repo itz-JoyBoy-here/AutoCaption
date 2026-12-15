@@ -473,8 +473,12 @@
       await new Promise(r => setTimeout(r, 900));
     }
   }
+  let generating = false;
   async function generate() {
-    if (!proj) return;
+    if (!proj || generating) return;
+    generating = true;
+    $('generate').disabled = true;
+    $('generate').textContent = 'Generating…';
     note('');
     try {
       const { job } = await req('/api/projects/' + proj.id + '/transcribe', { language: $('language').value });
@@ -483,8 +487,12 @@
         words = fresh.words || []; undo = []; redo = []; showAllWords = false;
         note(words.length + ' words captioned. Edit any word below, drag blocks on the timeline, then export.');
         afterChange();
+        loadProjects();
       });
     } catch (e) { note(e.message); }
+    generating = false;
+    $('generate').disabled = false;
+    $('generate').textContent = 'Generate captions';
   }
   $('generate').onclick = generate;
   $('save').onclick = async () => { await save(); note('Saved.'); };
