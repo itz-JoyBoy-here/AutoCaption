@@ -88,3 +88,24 @@ for newer Pythons yet).
 ## License
 
 AGPL-3.0, same as NeonClipping. See `LICENSE` and `NOTICE`.
+
+## Speed
+
+Transcription speed depends mostly on whether an NVIDIA GPU is used. The
+progress line says `Transcribing on GPU` or `Transcribing on CPU`. On Windows
+`run.ps1` installs the CUDA libraries automatically when it finds an NVIDIA
+card. Speed modes next to Generate: **Fast** (small model, quickest, less
+accurate), **Balanced** (default), **Accurate** (large model, slowest).
+Generating again after a dictionary update is instant (cached audio words are
+re-spelled, not re-transcribed).
+
+## AI accuracy (optional key)
+
+The **🔑 AI key** button opens the provider card (Muse, Gemini, Groq,
+OpenRouter, OpenAI, LM Studio or any OpenAI-compatible address). Paste a key,
+press **Find models** to fetch the provider's model list, pick one, then
+**Save & test** — the test is a real request and shows the model and response
+time. When switched on, AI fixes caption spelling after transcription (names,
+brands, mishearings; Hinglish stays Hinglish). Only caption text is sent to
+the provider; video and audio never leave this computer. The key is stored
+only in `data/llm.json` and is never shown again.

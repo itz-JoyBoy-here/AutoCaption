@@ -12,6 +12,7 @@
   <div class="logo">Auto<b>Caption</b></div>
   <p class="tag">Upload any video → Hinglish captions → edit words &amp; timing → export. Everything runs on this computer.</p>
   <span id="health" class="health"></span>
+  <button class="btn" id="ai-key-btn" type="button">🔑 AI key (accuracy)</button>
 </header>
 
 <main>
@@ -40,6 +41,11 @@
           <option value="hi">Hindi (Devanagari)</option>
           <option value="en">English</option>
           <option value="auto">Auto-detect</option>
+        </select>
+        <select id="speed" title="Transcription speed vs accuracy">
+          <option value="fast">Fast (small model)</option>
+          <option value="balanced" selected>Balanced</option>
+          <option value="accurate">Accurate (large, slower)</option>
         </select>
         <button class="btn primary" id="generate">Generate captions</button>
         <button class="btn" id="save">Save</button>
@@ -103,6 +109,34 @@
     </section>
   </section>
 </main>
+
+<div id="ai-dialog" hidden>
+  <div class="ai-card">
+    <div class="row spread"><h3>🔑 AI key — caption accuracy</h3>
+      <button class="btn" id="ai-close" type="button">✕</button></div>
+    <p class="muted">Optional. With a provider key, AI fixes caption spelling after transcription
+      (names, brands, mishearings — Hinglish stays Hinglish). Only caption <b>text</b> is sent to the
+      provider you choose; video and audio never leave this computer. The key is stored only on this
+      computer and is never shown again.</p>
+    <p class="note" id="ai-status" role="status"></p>
+    <div class="ai-providers" id="ai-providers"></div>
+    <label class="ai-field">Provider address
+      <input id="ai-base" type="text" placeholder="https://api.meta.ai/v1" autocomplete="off"></label>
+    <label class="ai-field">API key <span class="muted" id="ai-key-state"></span>
+      <span class="row"><input id="ai-key" type="password" placeholder="Paste your key" autocomplete="off">
+      <button class="btn" id="ai-paste" type="button">Paste</button></span></label>
+    <label class="ai-field">Model
+      <span class="row"><input id="ai-model" type="text" placeholder="Model id" autocomplete="off">
+      <button class="btn" id="ai-find" type="button">Find models</button></span></label>
+    <div id="ai-models"></div>
+    <label class="chk"><input type="checkbox" id="ai-enabled"> Use AI to fix caption spelling</label>
+    <div class="row">
+      <button class="btn primary" id="ai-save" type="button">Save &amp; test</button>
+      <button class="btn" id="ai-forget" type="button">Forget key</button>
+    </div>
+    <p class="muted" id="ai-free"></p>
+  </div>
+</div>
 <script src="/static/app.js"></script>
 </body>
 </html>

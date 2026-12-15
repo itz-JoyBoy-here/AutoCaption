@@ -25,8 +25,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import brands
+import capfix
 import captions
 import glossary
+import llm
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("AUTOCAPTION_DATA_DIR", ROOT / "data"))
@@ -41,6 +43,7 @@ CHUNK = 600.0        # transcribe in 10-minute pieces so any length works
 OVERLAP = 3.0
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".mpg", ".mpeg", ".ts", ".wmv", ".flv"}
 LANGUAGES = ("hinglish", "hi", "en", "auto")
+SPEEDS = ("fast", "balanced", "accurate")
 ASPECTS = {  # name -> (width, height) at 1080 reference; None = keep source
     "original": None,
     "vertical": (1080, 1920),
@@ -199,7 +202,7 @@ def _update(job_id, **fields):
             JOBS[job_id].update(fields)
 
 
-def transcribe_project(job_id, pid, language):
+def transcribe_project(job_id, pid, language, speed="balanced"):
     try:
         meta = _meta(pid)
         folder = _dir(pid)
@@ -221,8 +224,9 @@ def transcribe_project(job_id, pid, language):
                 else:
                     _update(job_id, message=message)
 
+            model = {"fast": "small", "accurate": captions.large_v3()}.get(speed)
             result = captions.transcribe(source, start, end, folder / "cache",
-                                          report=report,
+                                          report=report, model=model,
                                           language=None if language == "auto" else language)
             detected = result.get("language") or detected
             for w in result.get("words", []):
@@ -239,11 +243,20 @@ def transcribe_project(job_id, pid, language):
                 continue
             deduped.append(w)
         words = glossary.fix_words(clean_words(deduped, duration), fixes)
+        ai_fixed = 0
+        if llm.config():
+            _update(job_id, progress=98, message="AI fixing caption spelling…")
+            words, ai_fixed = capfix.fix(words, title=meta.get("name", ""))
+            words = glossary.fix_words(clean_words(words, duration), fixes)
         meta.update({"words": words, "language": language, "detected_language": detected,
+                     "speed": speed, "ai_fixed": ai_fixed,
                      "status": "ready", "updated": time.time()})
         _save_meta(pid, meta)
-        _update(job_id, status="done", progress=100,
-                message=f"{len(words)} words captioned", result={"words": len(words)})
+        note = f"{len(words)} words captioned"
+        if ai_fixed:
+            note += f" · AI fixed {ai_fixed} words"
+        _update(job_id, status="done", progress=100, message=note,
+                result={"words": len(words), "ai_fixed": ai_fixed})
     except Exception as error:  # noqa: BLE001 - reported to the user, never swallowed
         _update(job_id, status="error", error=str(error), message="Transcription failed")
 
@@ -382,6 +395,9 @@ def transcribe(pid: str, body: dict):
     language = (body or {}).get("language", "hinglish")
     if language not in LANGUAGES:
         raise HTTPException(400, f"Unknown language mode: {language}")
+    speed = (body or {}).get("speed", "balanced")
+    if speed not in SPEEDS:
+        raise HTTPException(400, f"Unknown speed mode: {speed}")
     # one transcription per project at a time: a second Generate click joins
     # the running job instead of starting a competing one (progress flipping,
     # CPU contention, minutes of extra wait)
@@ -391,7 +407,7 @@ def transcribe(pid: str, body: dict):
                     and existing["status"] == "running"):
                 return {"job": existing["id"], "already_running": True}
     job_id = _job("transcribe", pid)
-    threading.Thread(target=transcribe_project, args=(job_id, pid, language), daemon=True).start()
+    threading.Thread(target=transcribe_project, args=(job_id, pid, language, speed), daemon=True).start()
     return {"job": job_id}
 
 
@@ -419,6 +435,41 @@ def export(pid: str, body: dict):
     job_id = _job("export", pid)
     threading.Thread(target=export_project, args=(job_id, pid), daemon=True).start()
     return {"job": job_id}
+
+
+@app.get("/llm/settings")
+def llm_settings():
+    return llm.public()
+
+
+@app.post("/llm/settings")
+def llm_save(body: dict):
+    try:
+        return llm.save(bool(body.get("enabled")), body.get("base_url"),
+                        body.get("model"), body.get("api_key"))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+
+@app.post("/llm/forget-key")
+def llm_forget():
+    llm.clear_key()
+    return llm.public()
+
+
+@app.post("/llm/models")
+def llm_models(body: dict):
+    try:
+        return {"models": llm.list_models(body.get("base_url"), body.get("api_key"))}
+    except Exception as error:  # noqa: BLE001 - shown to the user
+        raise HTTPException(400, str(error)[-260:])
+
+
+@app.post("/llm/test")
+def llm_test():
+    result = llm.test()
+    llm.record_live_test(result.get("ok"), result.get("model"), result.get("ms"))
+    return result
 
 
 @app.get("/api/jobs/{job_id}")

@@ -3,6 +3,7 @@ from pathlib import Path
 from translit import to_hinglish
 import json,os,re,threading,subprocess
 MODELS={}
+LAST_DEVICE='cpu'
 ROMAN_PROMPT='Aaj hum GTA 6 ke baare mein baat karenge, yeh bahut mast hai. Kya haal hai bhai, chalo shuru karte hain. Matlab ekdum sahi hai, nahi yaar, bilkul.'
 DEVA_PROMPT='यह हिंदी और अंग्रेज़ी में गेमिंग वीडियो है। GTA, गेमप्ले, क्लिपिंग, वीडियो, टूल।'
 
@@ -43,8 +44,10 @@ def _load(WhisperModel,spec,data):
         try:
             m=WhisperModel(spec,device='cuda',compute_type='int8_float16',download_root=str(data/'models'))
             list(m.transcribe(__import__('numpy').zeros(16000,dtype='float32'))[0])   # prove cuDNN/cuBLAS really load
+            globals()['LAST_DEVICE']='gpu'
             return m
         except Exception:pass
+    globals()['LAST_DEVICE']='cpu'
     return WhisperModel(spec,device='cpu',compute_type='int8',cpu_threads=max(1,(os.cpu_count() or 4)-2),download_root=str(data/'models'))
 def ascii_fold(text):
     """Hinglish is written in plain English letters: fold accents (nosga, funcao) and drop stray non-Latin symbols Whisper hallucinates."""
@@ -126,7 +129,7 @@ def transcribe(source,start,end,data,report=lambda message:None,language=None,mo
         audio=data/(key+'.wav')
         subprocess.run(['ffmpeg','-y','-v','error','-ss',str(start),'-t',str(end-start),'-i',str(source),'-vn','-ac','1','-ar','16000',str(audio)],capture_output=True,check=True,timeout=max(300,int((end-start)*2)+120))
         try:
-            report('Transcribing selected clip locally')
+            report(f"Transcribing on {'GPU' if LAST_DEVICE=='gpu' else 'CPU'} · {model_tag}")
             # 'hinglish' = Hindi speech written in Roman letters (a Roman-script prompt steers Whisper to it)
             prompt=DEVA_PROMPT if language in ('hi','hinglish') else None
             segments,info=MODEL.transcribe(_load_audio(audio),beam_size=5,language=('hi' if language=='hinglish' else language) or None,initial_prompt=prompt,word_timestamps=True,vad_filter=True,condition_on_previous_text=False)

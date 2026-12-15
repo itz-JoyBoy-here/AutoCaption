@@ -481,7 +481,7 @@
     $('generate').textContent = 'Generating…';
     note('');
     try {
-      const { job } = await req('/api/projects/' + proj.id + '/transcribe', { language: $('language').value });
+      const { job } = await req('/api/projects/' + proj.id + '/transcribe', { language: $('language').value, speed: $('speed').value });
       await poll(job, async () => {
         const fresh = await req('/api/projects/' + proj.id);
         words = fresh.words || []; undo = []; redo = []; showAllWords = false;
@@ -582,6 +582,83 @@
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => upload(e.dataTransfer.files[0]));
+
+
+  // ---- AI provider key card (accuracy): Muse / Gemini / any OpenAI-compatible
+  let aiPresets = {}, aiProvider = '';
+  function aiStatus(text) { $('ai-status').textContent = text; }
+  function aiRender(state) {
+    aiPresets = state.presets || {};
+    $('ai-providers').innerHTML = Object.entries(aiPresets).map(([id, p]) =>
+      '<button type="button" class="ai-p' + (id === aiProvider ? ' on' : '') + '" data-provider="' + id + '">' +
+      esc(p.label) + '</button>').join('');
+    document.querySelectorAll('#ai-providers .ai-p').forEach(btn => {
+      btn.onclick = () => {
+        aiProvider = btn.dataset.provider;
+        const p = aiPresets[aiProvider];
+        $('ai-base').value = p.base_url;
+        if (p.model) $('ai-model').value = p.model;
+        $('ai-free').innerHTML = esc(p.free || '') +
+          (p.key_url ? ' <a href="' + p.key_url + '" target="_blank" rel="noopener">Get a key</a>' : '');
+        document.querySelectorAll('#ai-providers .ai-p').forEach(b =>
+          b.classList.toggle('on', b.dataset.provider === aiProvider));
+      };
+    });
+    $('ai-base').value = state.base_url || $('ai-base').value;
+    $('ai-model').value = state.model || $('ai-model').value;
+    $('ai-enabled').checked = !!state.enabled;
+    $('ai-key-state').textContent = state.has_key ? '(a key is saved — leave blank to keep it)' : '(no key saved yet)';
+    if (state.tested && state.tested_model)
+      aiStatus('✓ Working now: ' + state.tested_model + ' (live test passed, answered in ' + state.tested_ms + ' ms)');
+    else if (state.ready) aiStatus('Saved, but not live-tested yet. Press Save & test.');
+    else aiStatus(state.has_key ? 'Key saved. Pick a model and press Save & test.' : 'No AI key yet — captions still work locally.');
+  }
+  async function aiOpen() {
+    $('ai-dialog').hidden = false;
+    try { aiRender(await req('/llm/settings')); }
+    catch (e) { aiStatus(e.message); }
+  }
+  $('ai-key-btn').onclick = aiOpen;
+  $('ai-close').onclick = () => { $('ai-dialog').hidden = true; };
+  $('ai-dialog').addEventListener('click', e => { if (e.target === $('ai-dialog')) $('ai-dialog').hidden = true; });
+  $('ai-paste').onclick = async () => {
+    try { $('ai-key').value = (await navigator.clipboard.readText()).trim(); }
+    catch (e) { aiStatus('Paste blocked by the browser — click the key box and press Ctrl+V.'); $('ai-key').focus(); }
+  };
+  $('ai-find').onclick = async () => {
+    aiStatus('Fetching models from the provider…');
+    try {
+      const { models } = await req('/llm/models', { base_url: $('ai-base').value, api_key: $('ai-key').value });
+      $('ai-models').innerHTML = models.map(m =>
+        '<button type="button" data-model="' + esc(m) + '">' + esc(m) + '</button>').join('');
+      document.querySelectorAll('#ai-models button').forEach(btn => {
+        btn.onclick = () => { $('ai-model').value = btn.dataset.model; aiStatus('Model selected: ' + btn.dataset.model); };
+      });
+      aiStatus(models.length ? models.length + ' models found — click one to select it.' : 'Provider returned no models.');
+    } catch (e) { aiStatus(e.message); }
+  };
+  $('ai-save').onclick = async () => {
+    if (!$('ai-model').value.trim()) { aiStatus('Pick a model first — press Find models.'); return; }
+    aiStatus('Saving…');
+    try {
+      const state = await req('/llm/settings', {
+        enabled: $('ai-enabled').checked, base_url: $('ai-base').value,
+        model: $('ai-model').value, api_key: $('ai-key').value });
+      $('ai-key').value = '';
+      aiRender(state);
+      aiStatus('Saved. Testing with a real request…');
+      const result = await req('/llm/test', {});
+      if (result.ok) {
+        aiStatus('✓ Working now: ' + result.model + ' (live test passed, answered in ' + result.ms + ' ms)');
+        if (!$('ai-enabled').checked) aiStatus('✓ Key works: ' + result.model + ' (' + result.ms + ' ms). Tick "Use AI" and Save & test again to switch it on.');
+      } else aiStatus('Test failed: ' + (result.error || 'unknown error'));
+      aiRender(await req('/llm/settings'));
+    } catch (e) { aiStatus(e.message); }
+  };
+  $('ai-forget').onclick = async () => {
+    try { aiRender(await req('/llm/forget-key', {})); aiStatus('Key forgotten.'); }
+    catch (e) { aiStatus(e.message); }
+  };
 
   (async function init() {
     try {
