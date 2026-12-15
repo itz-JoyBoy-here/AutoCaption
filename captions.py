@@ -122,12 +122,16 @@ def transcribe(source,start,end,data,report=lambda message:None,language=None,mo
             result['words']=[{**w,'text':ascii_fold(to_hinglish(w['text'])).strip()} for w in result['words']]
             result['words']=[w for w in result['words'] if w['text']]
         return result
+    data.mkdir(parents=True,exist_ok=True)  # cache folder may not exist yet for a new project
     with LOCK:
         MODEL=MODELS.get(spec)
         if MODEL is None:
             MODEL=MODELS[spec]=_load(WhisperModel,spec,data)
-        audio=data/(key+'.wav')
-        subprocess.run(['ffmpeg','-y','-v','error','-ss',str(start),'-t',str(end-start),'-i',str(source),'-vn','-ac','1','-ar','16000',str(audio)],capture_output=True,check=True,timeout=max(300,int((end-start)*2)+120))
+        import uuid as _uuid
+        audio=data/(key+'-'+_uuid.uuid4().hex[:8]+'.wav')
+        _ff=subprocess.run(['ffmpeg','-y','-v','error','-ss',str(start),'-t',str(end-start),'-i',str(source),'-vn','-ac','1','-ar','16000',str(audio)],capture_output=True,timeout=max(300,int((end-start)*2)+120))
+        if _ff.returncode!=0:
+            raise RuntimeError('Could not extract audio from the video (ffmpeg): '+_ff.stderr.decode('utf-8','replace')[-300:].strip())
         try:
             report(f"Transcribing on {'GPU' if LAST_DEVICE=='gpu' else 'CPU'} · {model_tag}")
             # 'hinglish' = Hindi speech written in Roman letters (a Roman-script prompt steers Whisper to it)
