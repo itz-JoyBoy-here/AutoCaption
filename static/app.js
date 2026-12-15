@@ -265,6 +265,7 @@
           chip('data-res="' + r + '"', r + 'p', settings.resolution === r)).join('') + '</div>' +
         '<p class="muted">Export size: ' + w + ' × ' + h + ' · MP4 (H.264) with captions burned in.</p>' +
         '<button class="btn primary" id="export" style="width:100%">Export captioned video</button>' +
+        '<div class="downloads" id="export-download"></div>' +
         '<div class="downloads">' +
         '<a href="/api/projects/' + proj.id + '/download/captions.srt">Download SRT subtitles</a>' +
         '<a href="/api/projects/' + proj.id + '/download/captions.ass">Download ASS (styled)</a>' +
@@ -493,6 +494,8 @@
       const { job } = await req('/api/projects/' + proj.id + '/export', { words, settings });
       await poll(job, result => {
         note('Export ready: ' + result.result.width + ' × ' + result.result.height);
+        const box = $('export-download');
+        if (box) box.innerHTML = '<a href="' + result.result.download + '">Download captioned video (MP4)</a>';
         const a = document.createElement('a');
         a.href = result.result.download; a.download = ''; a.click();
       });
