@@ -47,6 +47,7 @@ ASPECTS = {  # name -> (width, height) at 1080 reference; None = keep source
     "horizontal": (1920, 1080),
     "square": (1080, 1080),
     "portrait": (1080, 1350),
+    "threefour": (1080, 1440),
 }
 FITS = ("fill", "blur", "pad")
 DEFAULT_SETTINGS = {
@@ -161,8 +162,8 @@ def clean_settings(body):
         resolution = int(body.get("resolution", settings["resolution"]))
     except (TypeError, ValueError):
         raise HTTPException(400, "resolution must be a number")
-    if resolution not in (720, 1080, 1440):
-        raise HTTPException(400, "resolution must be 720, 1080 or 1440")
+    if resolution not in (720, 1080, 1440, 2160):
+        raise HTTPException(400, "resolution must be 720, 1080, 1440 or 2160")
     settings["resolution"] = resolution
     return settings
 
@@ -439,7 +440,7 @@ def download(pid: str, kind: str):
         if not path.exists():
             raise HTTPException(404, "Export the video first")
         return FileResponse(path, filename=f"{stem}-captioned.mp4", media_type="video/mp4")
-    if kind in ("captions.srt", "captions.ass"):
+    if kind in ("captions.srt", "captions.ass", "captions.vtt"):
         if not words:
             raise HTTPException(404, "No captions yet")
         width, height = output_size(meta, settings)
@@ -447,6 +448,12 @@ def download(pid: str, kind: str):
         captions.write(words, settings["caption_style"], folder, "captions",
                        position=int(settings["caption_y"] * height), width=width, height=height,
                        anim=settings["anim"], appearance=appearance)
+        if kind == "captions.vtt":
+            srt = (folder / "captions.srt").read_text(encoding="utf-8")
+            vtt = "WEBVTT\n\n" + re.sub(r"(\d{2}:\d{2}:\d{2}),(\d{3})", r"\1.\2", srt)
+            path = folder / "captions.vtt"
+            path.write_text(vtt, encoding="utf-8")
+            return FileResponse(path, filename=f"{stem}.vtt", media_type="text/vtt")
         return FileResponse(folder / kind, filename=f"{stem}.{kind.rsplit('.', 1)[1]}")
     if kind == "transcript.txt":
         text = " ".join(w["text"] for w in words)

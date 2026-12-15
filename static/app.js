@@ -50,7 +50,7 @@
   const COLORS = ['#FFFFFF', '#FFE14A', '#FF3D6E', '#4FF0FF', '#3DDC84', '#FF8A00', '#A66BFF', '#000000'];
   const SIZES = [['S', 44], ['M', 58], ['L', 74], ['XL', 92]];
   const ASPECTS = [['original', 'Original'], ['vertical', 'Vertical 9:16'], ['horizontal', 'Horizontal 16:9'],
-                   ['square', 'Square 1:1'], ['portrait', 'Portrait 4:5']];
+                   ['square', 'Square 1:1'], ['portrait', 'Portrait 4:5'], ['threefour', '3:4']];
   const FITS = [['blur', 'Blur background'], ['fill', 'Fill (crop)'], ['pad', 'Black bars']];
   const BRAND_KEYS = ['caption_font', 'caption_size', 'caption_color', 'caption_active', 'caption_outline', 'caption_max_words'];
 
@@ -80,7 +80,7 @@
   function outSize() {
     const a = settings.aspect, res = settings.resolution;
     if (a === 'original') return [proj.width, proj.height];
-    const base = { vertical: [1080, 1920], horizontal: [1920, 1080], square: [1080, 1080], portrait: [1080, 1350] }[a];
+    const base = { vertical: [1080, 1920], horizontal: [1920, 1080], square: [1080, 1080], portrait: [1080, 1350], threefour: [1080, 1440] }[a];
     return [Math.round(base[0] * res / 1080), Math.round(base[1] * res / 1080)];
   }
   function groups() {
@@ -261,13 +261,14 @@
         '<h4>Shape</h4><div class="chips">' + ASPECTS.map(([k, n]) => chip('data-aspect="' + k + '"', n, settings.aspect === k)).join('') + '</div>' +
         (settings.aspect === 'original' ? '' :
           '<h4>Fit the video</h4><div class="chips">' + FITS.map(([k, n]) => chip('data-fit="' + k + '"', n, settings.fit === k)).join('') + '</div>') +
-        '<h4>Resolution</h4><div class="chips">' + [720, 1080, 1440].map(r =>
+        '<h4>Resolution</h4><div class="chips">' + [720, 1080, 1440, 2160].map(r =>
           chip('data-res="' + r + '"', r + 'p', settings.resolution === r)).join('') + '</div>' +
         '<p class="muted">Export size: ' + w + ' × ' + h + ' · MP4 (H.264) with captions burned in.</p>' +
         '<button class="btn primary" id="export" style="width:100%">Export captioned video</button>' +
         '<div class="downloads">' +
         '<a href="/api/projects/' + proj.id + '/download/captions.srt">Download SRT subtitles</a>' +
         '<a href="/api/projects/' + proj.id + '/download/captions.ass">Download ASS (styled)</a>' +
+        '<a href="/api/projects/' + proj.id + '/download/captions.vtt">Download VTT subtitles</a>' +
         '<a href="/api/projects/' + proj.id + '/download/transcript.txt">Download transcript (.txt)</a>' +
         '<a href="/api/projects/' + proj.id + '/download/words.json">Download word timings (.json)</a></div>';
       $('export').onclick = exportNow;

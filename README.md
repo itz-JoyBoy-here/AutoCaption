@@ -31,9 +31,9 @@ computer; no video or audio is uploaded anywhere.
      caption position, saved caption profiles
 5. **Export**:
    - MP4 with captions burned in — Original, Vertical 9:16, Horizontal 16:9,
-     Square 1:1 or Portrait 4:5; fit by blur background, fill/crop or black
-     bars; 720p / 1080p / 1440p
-   - SRT subtitles, styled ASS, transcript `.txt`, word timings `.json`
+     Square 1:1, Portrait 4:5 or 3:4; fit by blur background, fill/crop or
+     black bars; 720p / 1080p / 1440p / 2160p
+   - SRT and VTT subtitles, styled ASS, transcript `.txt`, word timings `.json`
 
 ## Run it
 
