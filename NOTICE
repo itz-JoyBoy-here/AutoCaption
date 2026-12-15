@@ -1,0 +1,14 @@
+AutoCaption
+Copyright (C) 2026 iTz
+
+AutoCaption is a standalone caption editor built on the caption engine of
+NeonClipping (https://github.com/iamajmeena/neonclipping) via AutoClipping
+(https://github.com/itz-JoyBoy-here/AutoClipping).
+
+The modules captions.py, translit.py, brands.py, glossary.py, loanwords.py
+and compat.py are derived from NeonClipping and remain under the GNU Affero
+General Public License v3.0 (see LICENSE). The AutoCaption application code
+(app.py, static/) is likewise licensed under AGPL-3.0.
+
+Speech recognition uses faster-whisper (MIT) with Whisper models; video
+processing uses FFmpeg. Those components keep their own licenses.

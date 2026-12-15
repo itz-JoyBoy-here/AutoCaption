@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoCaption — Hinglish captions for any video</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0912'/%3E%3Ctext x='8' y='46' font-family='Impact,Arial Black' font-size='34' fill='%23ffe14a'%3EA%3C/text%3E%3Cpath d='M34 44h22M34 34h14' stroke='%234ff0ff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="logo">Auto<b>Caption</b></div>
+  <p class="tag">Upload any video → Hinglish captions → edit words &amp; timing → export. Everything runs on this computer.</p>
+  <span id="health" class="health"></span>
+</header>
+
+<main>
+  <section class="panel" id="upload-panel">
+    <div id="drop">
+      <p class="big">Drop a video here, or</p>
+      <label class="btn primary" for="file">Choose video</label>
+      <input type="file" id="file" accept="video/*" hidden>
+      <p class="muted">Any length, vertical or horizontal. First caption run downloads the speech model once (about 1.6 GB).</p>
+    </div>
+    <div id="projects-wrap" hidden>
+      <h3>Your projects</h3>
+      <div id="projects"></div>
+    </div>
+  </section>
+
+  <section id="editor" hidden>
+    <div class="ed-head panel">
+      <div>
+        <h2 id="proj-name"></h2>
+        <span class="muted" id="proj-meta"></span>
+      </div>
+      <div class="row">
+        <select id="language" title="Caption language">
+          <option value="hinglish">Hinglish (Hindi + English, Roman)</option>
+          <option value="hi">Hindi (Devanagari)</option>
+          <option value="en">English</option>
+          <option value="auto">Auto-detect</option>
+        </select>
+        <button class="btn primary" id="generate">Generate captions</button>
+        <button class="btn" id="save">Save</button>
+      </div>
+      <div class="progress" id="progress" hidden><div id="progress-bar"></div><span id="progress-text"></span></div>
+      <p class="note" id="note" role="status"></p>
+    </div>
+
+    <div class="ed-grid">
+      <div class="panel stage-panel">
+        <div id="stage">
+          <video id="video" playsinline preload="auto"></video>
+          <canvas id="overlay"></canvas>
+        </div>
+        <div class="row transport">
+          <button class="btn" id="play">▶</button>
+          <span id="clock" class="muted">0:00.0 / 0:00.0</span>
+          <button class="btn" id="undo" disabled>↶ Undo</button>
+          <button class="btn" id="redo" disabled>↷ Redo</button>
+          <label class="chk"><input type="checkbox" id="safe"> Safe area</label>
+        </div>
+        <p class="muted tip">Drag the caption on the preview to move it up or down.</p>
+      </div>
+
+      <aside class="panel side">
+        <div class="tabs" id="tabs">
+          <button data-tab="captions" class="on">Captions</button>
+          <button data-tab="export">Export</button>
+        </div>
+        <div id="pane"></div>
+      </aside>
+    </div>
+
+    <section class="panel timeline-panel">
+      <div class="row spread">
+        <h3>Caption timeline</h3>
+        <label class="muted">Zoom <input type="range" id="zoom" min="1" max="40" step="1" value="1"></label>
+      </div>
+      <p class="muted tip">Drag a caption block to move it in time. Drag its left or right edge to stretch or squeeze it. Click the ruler to seek.</p>
+      <div id="timeline-scroll"><div id="timeline">
+        <div id="ruler"></div>
+        <div id="lane"></div>
+        <div id="playhead"></div>
+      </div></div>
+    </section>
+
+    <section class="panel">
+      <h3>Transcript — every word editable</h3>
+      <div id="fixask" hidden></div>
+      <div id="words" class="wordlist"></div>
+      <div class="gloss">
+        <div class="row spread"><b>Your words</b><small class="muted">Fixed once, spelled right in every new caption</small></div>
+        <div id="gloss-list"></div>
+        <div class="row">
+          <input id="gl-from" placeholder="Written as (pulis)" maxlength="60">
+          <span>→</span>
+          <input id="gl-to" placeholder="Should be (police)" maxlength="60">
+          <button class="btn" id="gl-add">Add</button>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
