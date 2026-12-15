@@ -482,10 +482,10 @@
     note('');
     try {
       const { job } = await req('/api/projects/' + proj.id + '/transcribe', { language: $('language').value, speed: $('speed').value });
-      await poll(job, async () => {
+      await poll(job, async result => {
         const fresh = await req('/api/projects/' + proj.id);
         words = fresh.words || []; undo = []; redo = []; showAllWords = false;
-        note(words.length + ' words captioned. Edit any word below, drag blocks on the timeline, then export.');
+        note(words.length + ' words captioned' + (result && result.result && result.result.ai_fixed ? ' · AI fixed ' + result.result.ai_fixed + ' words' : '') + '. Edit any word below, drag blocks on the timeline, then export.');
         afterChange();
         loadProjects();
       });
