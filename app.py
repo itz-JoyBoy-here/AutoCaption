@@ -10,6 +10,7 @@ horizontal, square or original) plus SRT/ASS/TXT.
 Run:  python app.py   ->  http://127.0.0.1:8780
 """
 import compat  # noqa: F401  (ffmpeg/PyAV shims, must run first)
+import hashlib
 import json
 import os
 import re
@@ -20,7 +21,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -89,6 +90,52 @@ def _meta(pid):
 
 def _save_meta(pid, meta):
     (_dir(pid) / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _find_duplicate(digest, size):
+    """Best existing project with identical bytes, or None.
+
+    Older projects have no stored hash: same-size sources are hashed once
+    and backfilled, so duplicates created before this check are recognised
+    too. Prefer the copy with the most captioned words (never reopen an
+    empty copy when a finished one exists), then the most recently updated.
+    """
+    matches = []
+    for folder in PROJECTS.iterdir():
+        meta_file = folder / "meta.json"
+        if not meta_file.exists():
+            continue
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if meta.get("sha256") != digest:
+            source = folder / str(meta.get("source") or "")
+            try:
+                if not source.is_file() or source.stat().st_size != size:
+                    continue
+                found = _file_sha256(source)
+            except OSError:
+                continue
+            meta["sha256"], meta["size"] = found, size
+            try:
+                _save_meta(meta["id"], meta)
+            except (OSError, KeyError):
+                pass
+            if found != digest:
+                continue
+        matches.append(meta)
+    if not matches:
+        return None
+    return max(matches, key=lambda m: (len(m.get("words") or []), m.get("updated") or 0))
 
 
 def probe(path):
@@ -347,7 +394,7 @@ def list_projects():
 
 
 @app.post("/api/projects")
-async def upload(file: UploadFile = File(...)):
+async def upload(file: UploadFile = File(...), force_new: bool = Form(False)):
     name = Path(file.filename or "video.mp4").name
     ext = Path(name).suffix.lower()
     if ext not in VIDEO_EXTS:
@@ -358,17 +405,31 @@ async def upload(file: UploadFile = File(...)):
     folder = PROJECTS / pid
     folder.mkdir(parents=True)
     source = folder / f"source{ext}"
+    digest, size = hashlib.sha256(), 0
     try:
         with source.open("wb") as out:
             while chunk := await file.read(1024 * 1024):
                 out.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+        # Same bytes uploaded again (easy with drag-drop + Choose video, or a
+        # retry after an error) used to pile up identical projects. Reopen
+        # the best existing copy instead; force_new keeps an intentional copy.
+        if not force_new:
+            existing = _find_duplicate(digest.hexdigest(), size)
+            if existing:
+                shutil.rmtree(folder, ignore_errors=True)
+                return {**existing, "duplicate": True}
         info = probe(source)
         if not info["has_audio"]:
             raise ValueError("That video has no audio track, so there is nothing to caption.")
+    except HTTPException:
+        raise
     except Exception as error:
         shutil.rmtree(folder, ignore_errors=True)
         raise HTTPException(400, str(error))
     meta = {"id": pid, "name": name, "source": source.name, **info,
+            "sha256": digest.hexdigest(), "size": size,
             "words": [], "settings": dict(DEFAULT_SETTINGS), "language": "hinglish",
             "status": "uploaded", "created": time.time(), "updated": time.time()}
     _save_meta(pid, meta)

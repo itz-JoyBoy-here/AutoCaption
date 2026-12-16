@@ -95,3 +95,8 @@ input[type=range]{accent-color:var(--pink)}
 #ai-models{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 #ai-models button{background:#1d1538;color:#cfc6ff;border:1px solid #3a2d63;border-radius:8px;padding:5px 9px;cursor:pointer;font-size:12px}
 #ai-models button:hover{border-color:var(--yellow);color:var(--yellow)}
+
+.ai-indicator{border-radius:999px}
+.ai-indicator.ok{border-color:#3ddc84;color:#3ddc84}
+.ai-indicator.warn{border-color:#ffb020;color:#ffb020}
+.ai-indicator.off{opacity:.75}

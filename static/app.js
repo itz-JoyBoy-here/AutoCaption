@@ -570,7 +570,8 @@
       try { body = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ }
       if (xhr.status >= 400) { note(body.detail || 'Upload failed'); $('editor').hidden = false; return; }
       await loadProjects();
-      openProject(body.id, true);
+      await openProject(body.id, true);
+      if (body.duplicate) note('Yeh video pehle se uploaded thi — wahi project khol diya, duplicate nahi banaya.');
     };
     xhr.onerror = () => { $('progress').hidden = true; note('Upload failed. Is the AutoCaption server still running?'); };
     const form = new FormData();
@@ -587,7 +588,29 @@
   // ---- AI provider key card (accuracy): Muse / Gemini / any OpenAI-compatible
   let aiPresets = {}, aiProvider = '';
   function aiStatus(text) { $('ai-status').textContent = text; }
+  function aiIndicator(state) {
+    const btn = $('ai-key-btn');
+    if (!btn || !state) return;
+    btn.classList.remove('ok', 'warn', 'off');
+    if (state.tested && state.tested_model && state.enabled) {
+      btn.classList.add('ok');
+      btn.textContent = '✓ AI working · ' + state.tested_model;
+      btn.title = 'AI key configured and live-tested (' + state.tested_ms + ' ms) — click to open the AI key card';
+    } else if (state.has_key) {
+      btn.classList.add('warn');
+      btn.textContent = '⚠ AI key saved · not tested';
+      btn.title = 'AI key saved but not live-tested yet — click to open the AI key card';
+    } else {
+      btn.classList.add('off');
+      btn.textContent = '🔑 AI key (accuracy)';
+      btn.title = 'No AI key yet — click to add one for caption accuracy';
+    }
+  }
+  async function aiRefreshIndicator() {
+    try { aiIndicator(await req('/llm/settings')); } catch (e) { /* server old/offline: leave label */ }
+  }
   function aiRender(state) {
+    aiIndicator(state);
     aiPresets = state.presets || {};
     $('ai-providers').innerHTML = Object.entries(aiPresets).map(([id, p]) =>
       '<button type="button" class="ai-p' + (id === aiProvider ? ' on' : '') + '" data-provider="' + id + '">' +
@@ -668,5 +691,6 @@
     try { profiles = (await req('/brands')).profiles || {}; } catch (e) { profiles = {}; }
     loadGloss();
     loadProjects();
+    aiRefreshIndicator();
   })();
 })();

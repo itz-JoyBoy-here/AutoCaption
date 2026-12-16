@@ -50,7 +50,7 @@ class AutoCaptionTest(unittest.TestCase):
 
     def upload(self):
         with self.video.open("rb") as fh:
-            response = client.post("/api/projects", files={"file": ("clip.mp4", fh, "video/mp4")})
+            response = client.post("/api/projects", files={"file": ("clip.mp4", fh, "video/mp4")}, data={"force_new": "true"})
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
@@ -151,6 +151,18 @@ class AutoCaptionTest(unittest.TestCase):
         # the overlap duplicate of "boundary" is dropped
         starts = [w["start"] for w in words if w["text"] == "boundary"]
         self.assertTrue(all(abs(a - b) > 1.0 for a, b in zip(starts, starts[1:])))
+
+    def test_same_video_upload_reopens_existing_project(self):
+        first = self.upload()
+        # caption the first copy so it is the one that must win
+        client.post(f"/api/projects/{first['id']}/save", json={"words": WORDS})
+        with self.video.open("rb") as fh:
+            again = client.post("/api/projects", files={"file": ("clip.mp4", fh, "video/mp4")})
+        self.assertEqual(again.status_code, 200, again.text)
+        body = again.json()
+        self.assertTrue(body.get("duplicate"))
+        self.assertEqual(body["id"], first["id"])
+        self.assertEqual(len(body["words"]), len(WORDS))
 
     def test_delete_project(self):
         meta = self.upload()
